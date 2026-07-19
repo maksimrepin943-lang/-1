@@ -1,0 +1,403 @@
+-- // LocalScript в StarterGui (ВСЁ в одном скрипте: UI + полёт + ноклип)
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+
+local player = Players.LocalPlayer
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "FlyNoclipGUI"
+screenGui.ResetOnSpawn = false
+screenGui.Parent = player:WaitForChild("PlayerGui")
+
+-- === СОЗДАНИЕ UI ===
+
+-- Главная панель
+local panel = Instance.new("Frame")
+panel.Name = "Panel"
+panel.Size = UDim2.new(0, 220, 0, 200)
+panel.Position = UDim2.new(0.5, -110, 0.5, -100)
+panel.BackgroundColor3 = Color3.fromRGB(45, 45, 45)
+panel.BorderSizePixel = 0
+panel.Visible = true
+panel.Parent = screenGui
+
+-- Заголовок
+local titleBar = Instance.new("TextLabel")
+titleBar.Name = "TitleBar"
+titleBar.Size = UDim2.new(1, -30, 0, 30)
+titleBar.Position = UDim2.new(0, 0, 0, 0)
+titleBar.BackgroundColor3 = Color3.fromRGB(35, 35, 35)
+titleBar.Text = "Меню"
+titleBar.TextColor3 = Color3.new(1, 1, 1)
+titleBar.Font = Enum.Font.SourceSansBold
+titleBar.TextSize = 18
+titleBar.Parent = panel
+
+-- Кнопка сворачивания
+local minimizeBtn = Instance.new("TextButton")
+minimizeBtn.Name = "MinimizeBtn"
+minimizeBtn.Size = UDim2.new(0, 30, 0, 30)
+minimizeBtn.Position = UDim2.new(1, -60, 0, 0)
+minimizeBtn.BackgroundColor3 = Color3.fromRGB(70, 70, 70)
+minimizeBtn.Text = "_"
+minimizeBtn.TextColor3 = Color3.new(1, 1, 1)
+minimizeBtn.Font = Enum.Font.SourceSansBold
+minimizeBtn.TextSize = 24
+minimizeBtn.Parent = titleBar
+
+-- Кнопка закрытия
+local closeBtn = Instance.new("TextButton")
+closeBtn.Name = "CloseBtn"
+closeBtn.Size = UDim2.new(0, 30, 0, 30)
+closeBtn.Position = UDim2.new(1, -30, 0, 0)
+closeBtn.BackgroundColor3 = Color3.fromRGB(200, 50, 50)
+closeBtn.Text = "X"
+closeBtn.TextColor3 = Color3.new(1, 1, 1)
+closeBtn.Font = Enum.Font.SourceSansBold
+closeBtn.TextSize = 20
+closeBtn.Parent = titleBar
+
+-- Маленькая кнопка по центру
+local smallButton = Instance.new("TextButton")
+smallButton.Name = "SmallButton"
+smallButton.Size = UDim2.new(0, 40, 0, 40)
+smallButton.Position = UDim2.new(0.5, -20, 0.5, -20)
+smallButton.BackgroundColor3 = Color3.fromRGB(45, 45, 45)
+smallButton.BorderSizePixel = 0
+smallButton.Text = "М"
+smallButton.TextColor3 = Color3.new(1, 1, 1)
+smallButton.Font = Enum.Font.SourceSansBold
+smallButton.TextSize = 20
+smallButton.Visible = false
+smallButton.Parent = screenGui
+
+-- Кнопка Полёта
+local flightToggle = Instance.new("TextButton")
+flightToggle.Name = "FlightToggle"
+flightToggle.Size = UDim2.new(1, -20, 0, 30)
+flightToggle.Position = UDim2.new(0, 10, 0, 40)
+flightToggle.BackgroundColor3 = Color3.fromRGB(80, 80, 80)
+flightToggle.Text = "Полёт: ВЫКЛ"
+flightToggle.TextColor3 = Color3.new(1, 1, 1)
+flightToggle.Font = Enum.Font.SourceSans
+flightToggle.TextSize = 16
+flightToggle.Parent = panel
+
+-- ===== КАСТОМНЫЙ СЛАЙДЕР СКОРОСТИ =====
+local sliderFrame = Instance.new("Frame")
+sliderFrame.Name = "SpeedSlider"
+sliderFrame.Size = UDim2.new(1, -20, 0, 25)
+sliderFrame.Position = UDim2.new(0, 10, 0, 80)
+sliderFrame.BackgroundColor3 = Color3.fromRGB(60, 60, 60)
+sliderFrame.BorderSizePixel = 0
+sliderFrame.Parent = panel
+
+local fill = Instance.new("Frame")
+fill.Name = "Fill"
+fill.Size = UDim2.new(0, 0, 1, 0)
+fill.BackgroundColor3 = Color3.fromRGB(0, 170, 0)
+fill.BorderSizePixel = 0
+fill.Parent = sliderFrame
+
+local thumb = Instance.new("TextButton")
+thumb.Name = "Thumb"
+thumb.Size = UDim2.new(0, 20, 1, 0)
+thumb.Position = UDim2.new(0, 0, 0, 0)
+thumb.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+thumb.Text = ""
+thumb.BorderSizePixel = 1
+thumb.Parent = sliderFrame
+
+local speedLabel = Instance.new("TextLabel")
+speedLabel.Name = "SpeedLabel"
+speedLabel.Size = UDim2.new(1, -20, 0, 20)
+speedLabel.Position = UDim2.new(0, 10, 0, 105)
+speedLabel.BackgroundColor3 = Color3.fromRGB(45, 45, 45)
+speedLabel.Text = "Скорость: 100"
+speedLabel.TextColor3 = Color3.new(1, 1, 1)
+speedLabel.Font = Enum.Font.SourceSans
+speedLabel.TextSize = 14
+speedLabel.Parent = panel
+
+-- Кнопка Ноуклипа
+local noclipToggle = Instance.new("TextButton")
+noclipToggle.Name = "NoclipToggle"
+noclipToggle.Size = UDim2.new(1, -20, 0, 30)
+noclipToggle.Position = UDim2.new(0, 10, 0, 135)
+noclipToggle.BackgroundColor3 = Color3.fromRGB(80, 80, 80)
+noclipToggle.Text = "Ноуклип: ВЫКЛ"
+noclipToggle.TextColor3 = Color3.new(1, 1, 1)
+noclipToggle.Font = Enum.Font.SourceSans
+noclipToggle.TextSize = 16
+noclipToggle.Parent = panel
+
+-- === НАСТРОЙКИ СЛАЙДЕРА ===
+local minSpeed = 50
+local maxSpeed = 300
+local currentSpeed = 100
+local isSliding = false
+
+local function updateSliderFromValue(value)
+	value = math.clamp(value, minSpeed, maxSpeed)
+	currentSpeed = value
+	local fraction = (value - minSpeed) / (maxSpeed - minSpeed)
+	thumb.Position = UDim2.new(fraction, -10, 0, 0)
+	fill.Size = UDim2.new(fraction, 0, 1, 0)
+	speedLabel.Text = "Скорость: " .. math.floor(value)
+end
+
+thumb.MouseButton1Down:Connect(function()
+	isSliding = true
+end)
+
+UserInputService.InputEnded:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 then
+		isSliding = false
+	end
+end)
+
+UserInputService.InputChanged:Connect(function(input)
+	if isSliding and input.UserInputType == Enum.UserInputType.MouseMovement then
+		local sliderAbsPos = sliderFrame.AbsolutePosition
+		local sliderSizeX = sliderFrame.AbsoluteSize.X
+		local relativeX = math.clamp(input.Position.X - sliderAbsPos.X, 0, sliderSizeX)
+		local fraction = relativeX / sliderSizeX
+		updateSliderFromValue(minSpeed + fraction * (maxSpeed - minSpeed))
+	end
+end)
+
+updateSliderFromValue(currentSpeed)
+
+-- === ПЕРЕТАСКИВАНИЕ ПАНЕЛИ ===
+local draggingPanel = false
+local panelDragStart, panelStartPos
+
+titleBar.InputBegan:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 and not isSliding then
+		draggingPanel = true
+		panelDragStart = input.Position
+		panelStartPos = panel.Position
+		input.Changed:Connect(function()
+			if input.UserInputState == Enum.UserInputState.End then
+				draggingPanel = false
+			end
+		end)
+	end
+end)
+
+UserInputService.InputChanged:Connect(function(input)
+	if draggingPanel and input.UserInputType == Enum.UserInputType.MouseMovement then
+		local delta = input.Position - panelDragStart
+		panel.Position = UDim2.new(
+			panelStartPos.X.Scale, panelStartPos.X.Offset + delta.X,
+			panelStartPos.Y.Scale, panelStartPos.Y.Offset + delta.Y
+		)
+	end
+end)
+
+-- === ПЕРЕТАСКИВАНИЕ СРЕДНЕЙ КНОПКИ ===
+local draggingSmall = false
+local smallDragStart, smallStartPos
+local smallMoved = false
+
+smallButton.InputBegan:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 then
+		draggingSmall = true
+		smallDragStart = input.Position
+		smallStartPos = smallButton.Position
+		smallMoved = false
+		input.Changed:Connect(function()
+			if input.UserInputState == Enum.UserInputState.End then
+				draggingSmall = false
+			end
+		end)
+	end
+end)
+
+UserInputService.InputChanged:Connect(function(input)
+	if draggingSmall and input.UserInputType == Enum.UserInputType.MouseMovement then
+		local delta = input.Position - smallDragStart
+		if math.abs(delta.X) > 3 or math.abs(delta.Y) > 3 then
+			smallMoved = true
+		end
+		if smallMoved then
+			smallButton.Position = UDim2.new(
+				smallStartPos.X.Scale, smallStartPos.X.Offset + delta.X,
+				smallStartPos.Y.Scale, smallStartPos.Y.Offset + delta.Y
+			)
+		end
+	end
+end)
+
+smallButton.MouseButton1Click:Connect(function()
+	if not smallMoved then
+		panel.Visible = true
+		smallButton.Visible = false
+	end
+end)
+
+-- === СВОРАЧИВАНИЕ / ЗАКРЫТИЕ ===
+minimizeBtn.MouseButton1Click:Connect(function()
+	panel.Visible = false
+	smallButton.Visible = true
+end)
+
+closeBtn.MouseButton1Click:Connect(function()
+	panel.Visible = false
+	smallButton.Visible = false
+end)
+
+-- === ПЕРЕМЕННЫЕ ПОЛЁТА / НОУКЛИПА ===
+local flying = false
+local noclipEnabled = false
+local bodyVelocity, bodyGyro, flightConnection, noclipConnection
+local currentCharacter, humanoid, rootPart
+
+-- Очистка объектов
+local function removeFlightObjects()
+	if bodyVelocity then bodyVelocity:Destroy(); bodyVelocity = nil end
+	if bodyGyro then bodyGyro:Destroy(); bodyGyro = nil end
+	if flightConnection then flightConnection:Disconnect(); flightConnection = nil end
+end
+
+-- Применить ноклип к персонажу
+local function applyNoclip(character, enabled)
+	for _, part in ipairs(character:GetDescendants()) do
+		if part:IsA("BasePart") then
+			part.CanCollide = not enabled
+		end
+	end
+
+	-- Защита от килл-блоков через ForceField
+	local forceField = character:FindFirstChildOfClass("ForceField")
+	if enabled then
+		if not forceField then
+			forceField = Instance.new("ForceField")
+			forceField.Visible = false
+			forceField.Parent = character
+		end
+	else
+		if forceField then
+			forceField:Destroy()
+		end
+	end
+end
+
+-- Запуск полёта
+local function startFlying()
+	if not currentCharacter or not rootPart or not humanoid then return end
+	removeFlightObjects()
+
+	bodyVelocity = Instance.new("BodyVelocity")
+	bodyVelocity.MaxForce = Vector3.new(1e5, 1e5, 1e5)
+	bodyVelocity.Velocity = Vector3.zero
+	bodyVelocity.P = 1000
+	bodyVelocity.Parent = rootPart
+
+	bodyGyro = Instance.new("BodyGyro")
+	bodyGyro.MaxTorque = Vector3.new(1e5, 1e5, 1e5)
+	bodyGyro.CFrame = rootPart.CFrame
+	bodyGyro.P = 3000
+	bodyGyro.Parent = rootPart
+
+	flightConnection = RunService.Heartbeat:Connect(function()
+		if not bodyVelocity or not rootPart or not humanoid then return end
+		local camera = workspace.CurrentCamera
+		if not camera then return end
+
+		local camForward = camera.CFrame.LookVector
+		local camRight = camera.CFrame.RightVector
+
+		local moveDirection = Vector3.zero
+		if UserInputService:IsKeyDown(Enum.KeyCode.W) then moveDirection += camForward end
+		if UserInputService:IsKeyDown(Enum.KeyCode.S) then moveDirection -= camForward end
+		if UserInputService:IsKeyDown(Enum.KeyCode.A) then moveDirection -= camRight end
+		if UserInputService:IsKeyDown(Enum.KeyCode.D) then moveDirection += camRight end
+		if UserInputService:IsKeyDown(Enum.KeyCode.Space) then moveDirection += Vector3.new(0,1,0) end
+		if UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) or UserInputService:IsKeyDown(Enum.KeyCode.RightControl) then
+			moveDirection += Vector3.new(0,-1,0)
+		end
+
+		if moveDirection.Magnitude > 0 then
+			moveDirection = moveDirection.Unit
+		end
+
+		bodyVelocity.Velocity = moveDirection * currentSpeed
+
+		if UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton2) then
+			bodyGyro.CFrame = CFrame.new(rootPart.Position) * CFrame.Angles(0, math.rad(camera.CFrame.LookVector.Yaw), 0)
+		else
+			bodyGyro.CFrame = CFrame.new(rootPart.Position) * CFrame.Angles(0, math.rad(rootPart.Orientation.Y), 0)
+		end
+	end)
+
+	flightToggle.Text = "Полёт: ВКЛ"
+	flightToggle.BackgroundColor3 = Color3.fromRGB(50, 150, 50)
+	flying = true
+end
+
+-- Остановка полёта
+local function stopFlying()
+	removeFlightObjects()
+	flying = false
+	flightToggle.Text = "Полёт: ВЫКЛ"
+	flightToggle.BackgroundColor3 = Color3.fromRGB(80, 80, 80)
+end
+
+-- Переключение полёта
+flightToggle.MouseButton1Click:Connect(function()
+	if flying then stopFlying() else startFlying() end
+end)
+
+-- Переключение ноуклипа
+noclipToggle.MouseButton1Click:Connect(function()
+	noclipEnabled = not noclipEnabled
+	noclipToggle.Text = noclipEnabled and "Ноуклип: ВКЛ" or "Ноуклип: ВЫКЛ"
+	noclipToggle.BackgroundColor3 = noclipEnabled and Color3.fromRGB(50,150,50) or Color3.fromRGB(80,80,80)
+
+	if currentCharacter then
+		applyNoclip(currentCharacter, noclipEnabled)
+	end
+end)
+
+-- Слежка за новыми частями (для ноклипа)
+local function watchNewParts(character)
+	if noclipConnection then noclipConnection:Disconnect() end
+	noclipConnection = character.DescendantAdded:Connect(function(descendant)
+		if noclipEnabled and descendant:IsA("BasePart") then
+			descendant.CanCollide = false
+		end
+	end)
+end
+
+-- === ОБРАБОТКА ПЕРСОНАЖА ===
+local function onCharacterAdded(character)
+	currentCharacter = character
+	humanoid = character:WaitForChild("Humanoid")
+	rootPart = character:WaitForChild("HumanoidRootPart")
+
+	-- Применить ноклип если был включен
+	if noclipEnabled then
+		applyNoclip(character, true)
+	end
+	watchNewParts(character)
+
+	-- Перезапустить полёт если был активен
+	if flying then
+		startFlying()
+	end
+
+	-- При смерти убираем ссылки
+	character.Destroying:Connect(function()
+		if currentCharacter == character then
+			removeFlightObjects()
+			if noclipConnection then noclipConnection:Disconnect(); noclipConnection = nil end
+			currentCharacter = nil
+		end
+	end)
+end
+
+if player.Character then
+	onCharacterAdded(player.Character)
+end
+player.CharacterAdded:Connect(onCharacterAdded)
