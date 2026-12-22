@@ -1,0 +1,1102 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#050816">
+  <title>Neon Drive — интерактивная 3D-трасса</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      overflow: hidden;
+      background: #050816;
+      color: #e2e8f0;
+    }
+
+    body::after {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background: radial-gradient(circle at center, transparent 45%, rgba(0, 0, 0, 0.48) 100%);
+      z-index: 2;
+    }
+
+    button,
+    input {
+      font: inherit;
+    }
+
+    #scene {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+    }
+
+    #scene canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    .header {
+      position: fixed;
+      top: 24px;
+      left: 24px;
+      z-index: 3;
+      pointer-events: none;
+      text-shadow: 0 2px 24px rgba(0, 0, 0, 0.65);
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+      color: #67e8f9;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+    }
+
+    .eyebrow::before {
+      content: "";
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #22d3ee;
+      box-shadow: 0 0 16px #22d3ee;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(30px, 5vw, 58px);
+      line-height: 0.95;
+      letter-spacing: -0.055em;
+      background: linear-gradient(110deg, #ffffff 15%, #a5f3fc 50%, #818cf8 90%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+
+    .header p {
+      margin: 12px 0 0;
+      color: #94a3b8;
+      font-size: 13px;
+      letter-spacing: 0.02em;
+    }
+
+    .panel {
+      position: fixed;
+      top: 24px;
+      right: 24px;
+      z-index: 4;
+      width: 278px;
+      padding: 18px;
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      border-radius: 18px;
+      background: rgba(8, 15, 30, 0.68);
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.32);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+    }
+
+    .panel-title {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      color: #cbd5e1;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+    }
+
+    .live {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: #6ee7b7;
+      font-size: 10px;
+      letter-spacing: 0.08em;
+    }
+
+    .live::before {
+      content: "";
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #34d399;
+      box-shadow: 0 0 10px #34d399;
+      animation: pulse 1.8s ease-in-out infinite;
+    }
+
+    .view-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+
+    button {
+      min-height: 38px;
+      padding: 9px 12px;
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      border-radius: 10px;
+      background: rgba(148, 163, 184, 0.07);
+      color: #cbd5e1;
+      cursor: pointer;
+      transition: transform 160ms ease, border-color 160ms ease, background 160ms ease, color 160ms ease;
+    }
+
+    button:hover {
+      transform: translateY(-1px);
+      border-color: rgba(103, 232, 249, 0.45);
+      background: rgba(34, 211, 238, 0.1);
+      color: #ecfeff;
+    }
+
+    button:focus-visible,
+    input:focus-visible {
+      outline: 2px solid #22d3ee;
+      outline-offset: 3px;
+    }
+
+    button.active {
+      border-color: rgba(103, 232, 249, 0.65);
+      background: linear-gradient(135deg, rgba(34, 211, 238, 0.95), rgba(129, 140, 248, 0.95));
+      color: #061321;
+      font-weight: 800;
+    }
+
+    .speed-control {
+      margin-top: 18px;
+    }
+
+    .speed-label {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 10px;
+      color: #94a3b8;
+      font-size: 12px;
+    }
+
+    .speed-label output {
+      color: #67e8f9;
+      font-variant-numeric: tabular-nums;
+      font-weight: 700;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      height: 5px;
+      margin: 0;
+      border-radius: 999px;
+      accent-color: #22d3ee;
+      cursor: pointer;
+    }
+
+    .pause-button {
+      width: 100%;
+      margin-top: 16px;
+    }
+
+    .stats {
+      position: fixed;
+      left: 24px;
+      bottom: 24px;
+      z-index: 3;
+      display: flex;
+      gap: 10px;
+      pointer-events: none;
+    }
+
+    .stat {
+      min-width: 94px;
+      padding: 12px 14px;
+      border: 1px solid rgba(148, 163, 184, 0.14);
+      border-radius: 14px;
+      background: rgba(8, 15, 30, 0.58);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+
+    .stat strong {
+      display: block;
+      color: #f8fafc;
+      font-size: 18px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .stat span {
+      display: block;
+      margin-top: 3px;
+      color: #64748b;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+
+    .hint {
+      position: fixed;
+      left: 50%;
+      bottom: 26px;
+      z-index: 3;
+      transform: translateX(-50%);
+      padding: 9px 14px;
+      border-radius: 999px;
+      background: rgba(8, 15, 30, 0.5);
+      color: #94a3b8;
+      font-size: 11px;
+      white-space: nowrap;
+      pointer-events: none;
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+    }
+
+    #loading {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      display: grid;
+      place-items: center;
+      background: #050816;
+      transition: opacity 600ms ease, visibility 600ms ease;
+    }
+
+    #loading.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .loader {
+      display: grid;
+      justify-items: center;
+      gap: 18px;
+      color: #94a3b8;
+      font-size: 12px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      text-align: center;
+    }
+
+    .spinner {
+      width: 42px;
+      height: 42px;
+      border: 2px solid rgba(103, 232, 249, 0.15);
+      border-top-color: #22d3ee;
+      border-radius: 50%;
+      animation: spin 900ms linear infinite;
+    }
+
+    @keyframes spin {
+      to {
+        transform: rotate(360deg);
+      }
+    }
+
+    @keyframes pulse {
+      50% {
+        opacity: 0.35;
+        transform: scale(0.75);
+      }
+    }
+
+    @media (max-width: 720px) {
+      .header {
+        top: 18px;
+        left: 18px;
+      }
+
+      .header p {
+        display: none;
+      }
+
+      .panel {
+        top: auto;
+        right: 16px;
+        bottom: 16px;
+        left: 16px;
+        width: auto;
+        padding: 14px;
+      }
+
+      .view-grid {
+        grid-template-columns: repeat(4, 1fr);
+      }
+
+      .view-grid button {
+        padding: 8px 4px;
+        font-size: 11px;
+      }
+
+      .speed-control {
+        margin-top: 12px;
+      }
+
+      .pause-button {
+        margin-top: 12px;
+      }
+
+      .stats,
+      .hint {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main id="scene" aria-label="Интерактивная 3D-сцена ночной трассы"></main>
+
+  <header class="header">
+    <div class="eyebrow">Interactive 3D</div>
+    <h1>NEON DRIVE</h1>
+    <p>Ночная трасса · живой трафик · свободная камера</p>
+  </header>
+
+  <aside class="panel" aria-label="Управление сценой">
+    <div class="panel-title">
+      <span>Ракурс камеры</span>
+      <span class="live">Live</span>
+    </div>
+    <div class="view-grid">
+      <button type="button" class="active" data-view="orbit">Обзор</button>
+      <button type="button" data-view="aerial">Сверху</button>
+      <button type="button" data-view="chase">За авто</button>
+      <button type="button" data-view="cinematic">Кино</button>
+    </div>
+    <div class="speed-control">
+      <label class="speed-label" for="speed">
+        <span>Скорость трафика</span>
+        <output id="speed-value" for="speed">1.0×</output>
+      </label>
+      <input id="speed" type="range" min="0.3" max="2" step="0.1" value="1">
+    </div>
+    <button type="button" class="pause-button" id="pause">Пауза трафика</button>
+  </aside>
+
+  <div class="stats" aria-hidden="true">
+    <div class="stat">
+      <strong>12</strong>
+      <span>Автомобилей</span>
+    </div>
+    <div class="stat">
+      <strong>4</strong>
+      <span>Полосы</span>
+    </div>
+  </div>
+
+  <div class="hint">ЛКМ — вращение · колесо — масштаб · ПКМ — перемещение</div>
+
+  <div id="loading">
+    <div class="loader">
+      <div class="spinner"></div>
+      <span id="loading-text">Создаём трассу</span>
+    </div>
+  </div>
+
+  <noscript>Для отображения 3D-сцены необходим JavaScript.</noscript>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <script>
+    (() => {
+      'use strict';
+
+      const loading = document.getElementById('loading');
+      const loadingText = document.getElementById('loading-text');
+
+      if (!window.THREE || !THREE.OrbitControls) {
+        loadingText.textContent = 'Не удалось загрузить Three.js. Проверьте интернет-соединение.';
+        document.querySelector('.spinner').style.display = 'none';
+        return;
+      }
+
+      const container = document.getElementById('scene');
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x050816);
+      scene.fog = new THREE.FogExp2(0x070b18, 0.0075);
+
+      const camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.1, 1200);
+      camera.position.set(24, 18, 30);
+
+      let renderer;
+      try {
+        renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+      } catch (error) {
+        loadingText.textContent = 'Не удалось инициализировать WebGL. Попробуйте другой браузер.';
+        document.querySelector('.spinner').style.display = 'none';
+        return;
+      }
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.outputEncoding = THREE.sRGBEncoding;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.15;
+      renderer.domElement.setAttribute('aria-label', '3D-трасса с движущимися автомобилями');
+      container.appendChild(renderer.domElement);
+
+      const controls = new THREE.OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.06;
+      controls.minDistance = 8;
+      controls.maxDistance = 140;
+      controls.maxPolarAngle = Math.PI * 0.495;
+      controls.target.set(0, 0, 0);
+      controls.autoRotateSpeed = 0.55;
+
+      const random = (min, max) => min + Math.random() * (max - min);
+      const ROAD_LENGTH = 360;
+      const WRAP_DISTANCE = 182;
+      const clock = new THREE.Clock();
+      const cars = [];
+      const wheels = [];
+      let elapsed = 0;
+      let speedScale = 1;
+      let trafficPaused = false;
+      let followCar = null;
+      let cameraTween = null;
+
+      const sky = new THREE.Mesh(
+        new THREE.SphereGeometry(450, 32, 16),
+        new THREE.ShaderMaterial({
+          side: THREE.BackSide,
+          depthWrite: false,
+          uniforms: {
+            topColor: { value: new THREE.Color(0x020617) },
+            bottomColor: { value: new THREE.Color(0x1e293b) },
+            offset: { value: 18 },
+            exponent: { value: 0.72 }
+          },
+          vertexShader: `
+            varying vec3 vWorldPosition;
+            void main() {
+              vec4 worldPosition = modelMatrix * vec4(position, 1.0);
+              vWorldPosition = worldPosition.xyz;
+              gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+            }
+          `,
+          fragmentShader: `
+            uniform vec3 topColor;
+            uniform vec3 bottomColor;
+            uniform float offset;
+            uniform float exponent;
+            varying vec3 vWorldPosition;
+            void main() {
+              float h = normalize(vWorldPosition + vec3(0.0, offset, 0.0)).y;
+              float blend = pow(max(h, 0.0), exponent);
+              gl_FragColor = vec4(mix(bottomColor, topColor, blend), 1.0);
+            }
+          `
+        })
+      );
+      scene.add(sky);
+
+      const starPositions = [];
+      for (let i = 0; i < 850; i += 1) {
+        starPositions.push(random(-320, 320), random(35, 220), random(-320, 320));
+      }
+      const starGeometry = new THREE.BufferGeometry();
+      starGeometry.setAttribute('position', new THREE.Float32BufferAttribute(starPositions, 3));
+      const stars = new THREE.Points(
+        starGeometry,
+        new THREE.PointsMaterial({ color: 0xcbd5e1, size: 0.65, transparent: true, opacity: 0.8, fog: false })
+      );
+      scene.add(stars);
+
+      function createGlowTexture() {
+        const canvas = document.createElement('canvas');
+        canvas.width = 128;
+        canvas.height = 128;
+        const context = canvas.getContext('2d');
+        const gradient = context.createRadialGradient(64, 64, 0, 64, 64, 64);
+        gradient.addColorStop(0, 'rgba(255,255,255,1)');
+        gradient.addColorStop(0.18, 'rgba(255,255,255,0.75)');
+        gradient.addColorStop(0.5, 'rgba(255,255,255,0.18)');
+        gradient.addColorStop(1, 'rgba(255,255,255,0)');
+        context.fillStyle = gradient;
+        context.fillRect(0, 0, 128, 128);
+        return new THREE.CanvasTexture(canvas);
+      }
+
+      const glowTexture = createGlowTexture();
+
+      function addGlow(parent, color, position, scale, opacity = 0.75) {
+        const sprite = new THREE.Sprite(
+          new THREE.SpriteMaterial({
+            map: glowTexture,
+            color,
+            transparent: true,
+            opacity,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false,
+            fog: false
+          })
+        );
+        sprite.position.copy(position);
+        sprite.scale.set(scale, scale, 1);
+        parent.add(sprite);
+        return sprite;
+      }
+
+      const moon = new THREE.Mesh(
+        new THREE.SphereGeometry(7, 32, 32),
+        new THREE.MeshBasicMaterial({ color: 0xdbeafe, fog: false })
+      );
+      moon.position.set(-90, 82, -155);
+      scene.add(moon);
+      addGlow(scene, 0x93c5fd, moon.position, 38, 0.32);
+
+      const hemisphere = new THREE.HemisphereLight(0x93c5fd, 0x020617, 0.65);
+      scene.add(hemisphere);
+
+      const ambient = new THREE.AmbientLight(0x64748b, 0.28);
+      scene.add(ambient);
+
+      const moonLight = new THREE.DirectionalLight(0xbfdbfe, 0.85);
+      moonLight.position.set(-35, 60, -25);
+      moonLight.castShadow = true;
+      moonLight.shadow.mapSize.set(2048, 2048);
+      moonLight.shadow.camera.left = -70;
+      moonLight.shadow.camera.right = 70;
+      moonLight.shadow.camera.top = 70;
+      moonLight.shadow.camera.bottom = -70;
+      moonLight.shadow.camera.near = 1;
+      moonLight.shadow.camera.far = 180;
+      moonLight.shadow.bias = -0.0004;
+      scene.add(moonLight);
+
+      const ground = new THREE.Mesh(
+        new THREE.PlaneGeometry(600, 600),
+        new THREE.MeshStandardMaterial({ color: 0x070d18, roughness: 0.96, metalness: 0.08 })
+      );
+      ground.rotation.x = -Math.PI / 2;
+      ground.position.y = -0.09;
+      ground.receiveShadow = true;
+      scene.add(ground);
+
+      const grid = new THREE.GridHelper(500, 100, 0x1e3a5f, 0x172033);
+      grid.position.y = -0.06;
+      grid.material.transparent = true;
+      grid.material.opacity = 0.22;
+      scene.add(grid);
+
+      const road = new THREE.Mesh(
+        new THREE.PlaneGeometry(16, ROAD_LENGTH),
+        new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.38, metalness: 0.62 })
+      );
+      road.rotation.x = -Math.PI / 2;
+      road.receiveShadow = true;
+      scene.add(road);
+
+      const shoulderMaterial = new THREE.MeshStandardMaterial({ color: 0x273244, roughness: 0.7, metalness: 0.35 });
+      [-8.65, 8.65].forEach((x) => {
+        const shoulder = new THREE.Mesh(new THREE.PlaneGeometry(1.3, ROAD_LENGTH), shoulderMaterial);
+        shoulder.rotation.x = -Math.PI / 2;
+        shoulder.position.set(x, 0.005, 0);
+        scene.add(shoulder);
+      });
+
+      const lineMaterial = new THREE.MeshStandardMaterial({
+        color: 0xcbd5e1,
+        emissive: 0x64748b,
+        emissiveIntensity: 0.32,
+        roughness: 0.45
+      });
+      const centerMaterial = new THREE.MeshStandardMaterial({
+        color: 0xfbbf24,
+        emissive: 0xf59e0b,
+        emissiveIntensity: 0.65,
+        roughness: 0.4
+      });
+      const dashGeometry = new THREE.BoxGeometry(0.16, 0.035, 5);
+      const dashMaterial = new THREE.MeshStandardMaterial({
+        color: 0xe2e8f0,
+        emissive: 0x94a3b8,
+        emissiveIntensity: 0.4
+      });
+
+      [-4, 4].forEach((x) => {
+        for (let z = -176; z <= 176; z += 12) {
+          const dash = new THREE.Mesh(dashGeometry, dashMaterial);
+          dash.position.set(x, 0.035, z);
+          scene.add(dash);
+        }
+      });
+
+      [-0.18, 0.18].forEach((x) => {
+        const line = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.035, ROAD_LENGTH), centerMaterial);
+        line.position.set(x, 0.035, 0);
+        scene.add(line);
+      });
+
+      [-7.7, 7.7].forEach((x) => {
+        const line = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.035, ROAD_LENGTH), lineMaterial);
+        line.position.set(x, 0.035, 0);
+        scene.add(line);
+      });
+
+      const railMaterial = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.32, metalness: 0.85 });
+      const postGeometry = new THREE.BoxGeometry(0.16, 1, 0.16);
+      [-9.25, 9.25].forEach((x) => {
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.16, ROAD_LENGTH), railMaterial);
+        rail.position.set(x, 0.82, 0);
+        scene.add(rail);
+        for (let z = -180; z <= 180; z += 8) {
+          const post = new THREE.Mesh(postGeometry, railMaterial);
+          post.position.set(x, 0.45, z);
+          scene.add(post);
+        }
+      });
+
+      const poleGeometry = new THREE.CylinderGeometry(0.08, 0.13, 7, 8);
+      const armGeometry = new THREE.BoxGeometry(2, 0.1, 0.1);
+      const lampGeometry = new THREE.BoxGeometry(0.55, 0.13, 0.28);
+      const poleMaterial = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.35, metalness: 0.8 });
+      const lampMaterial = new THREE.MeshStandardMaterial({
+        color: 0xfef3c7,
+        emissive: 0xfbbf24,
+        emissiveIntensity: 2.4
+      });
+
+      for (let z = -168; z <= 168; z += 24) {
+        [-1, 1].forEach((side) => {
+          const pole = new THREE.Mesh(poleGeometry, poleMaterial);
+          pole.position.set(side * 10.2, 3.5, z);
+          scene.add(pole);
+
+          const arm = new THREE.Mesh(armGeometry, poleMaterial);
+          arm.position.set(side * 9.25, 6.85, z);
+          scene.add(arm);
+
+          const lampPosition = new THREE.Vector3(side * 8.35, 6.75, z);
+          const lamp = new THREE.Mesh(lampGeometry, lampMaterial);
+          lamp.position.copy(lampPosition);
+          scene.add(lamp);
+          addGlow(scene, 0xfbbf24, lampPosition, 2.8, 0.65);
+
+          if (z === -72 || z === 72) {
+            const light = new THREE.PointLight(0xfbbf24, 0.85, 28, 2);
+            light.position.copy(lampPosition);
+            scene.add(light);
+          }
+        });
+      }
+
+      function createBuildingTexture() {
+        const canvas = document.createElement('canvas');
+        canvas.width = 128;
+        canvas.height = 256;
+        const context = canvas.getContext('2d');
+        context.fillStyle = '#0b1020';
+        context.fillRect(0, 0, 128, 256);
+        const colors = ['rgba(96,165,250,0.9)', 'rgba(251,191,36,0.72)', 'rgba(148,163,184,0.34)'];
+        for (let y = 10; y < 246; y += 18) {
+          for (let x = 9; x < 120; x += 18) {
+            if (Math.random() > 0.48) {
+              context.fillStyle = colors[Math.floor(random(0, colors.length))];
+              context.fillRect(x, y, 8, 10);
+            }
+          }
+        }
+        const texture = new THREE.CanvasTexture(canvas);
+        texture.encoding = THREE.sRGBEncoding;
+        return texture;
+      }
+
+      const buildingTextures = [createBuildingTexture(), createBuildingTexture(), createBuildingTexture()];
+      const buildingMaterials = buildingTextures.map((texture) => new THREE.MeshStandardMaterial({
+        map: texture,
+        emissiveMap: texture,
+        emissive: 0xffffff,
+        emissiveIntensity: 0.72,
+        color: 0x94a3b8,
+        roughness: 0.82,
+        metalness: 0.18
+      }));
+      const buildingGeometry = new THREE.BoxGeometry(1, 1, 1);
+
+      for (let i = 0; i < 52; i += 1) {
+        const side = i % 2 === 0 ? -1 : 1;
+        const width = random(6, 14);
+        const depth = random(6, 14);
+        const height = random(8, 38);
+        const building = new THREE.Mesh(buildingGeometry, buildingMaterials[i % buildingMaterials.length]);
+        building.scale.set(width, height, depth);
+        building.position.set(side * random(34, 86), height / 2 - 0.05, random(-195, 195));
+        scene.add(building);
+
+        if (height > 30 && i % 3 === 0) {
+          const antenna = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.05, 0.08, 4, 6),
+            new THREE.MeshBasicMaterial({ color: 0x64748b })
+          );
+          antenna.position.set(building.position.x, height + 2, building.position.z);
+          scene.add(antenna);
+          addGlow(scene, 0xef4444, new THREE.Vector3(building.position.x, height + 4, building.position.z), 1.4, 0.8);
+        }
+      }
+
+      const mountainMaterial = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 1, flatShading: true });
+      for (let i = 0; i < 24; i += 1) {
+        const side = i % 2 === 0 ? -1 : 1;
+        const height = random(28, 72);
+        const mountain = new THREE.Mesh(new THREE.ConeGeometry(random(20, 42), height, 7), mountainMaterial);
+        mountain.position.set(side * random(100, 180), height / 2 - 2, random(-240, 240));
+        mountain.rotation.y = random(0, Math.PI);
+        scene.add(mountain);
+      }
+
+      function createSignTexture(text, color) {
+        const canvas = document.createElement('canvas');
+        canvas.width = 512;
+        canvas.height = 256;
+        const context = canvas.getContext('2d');
+        context.fillStyle = '#070d1b';
+        context.fillRect(0, 0, 512, 256);
+        context.strokeStyle = color;
+        context.lineWidth = 10;
+        context.shadowColor = color;
+        context.shadowBlur = 28;
+        context.strokeRect(18, 18, 476, 220);
+        context.fillStyle = color;
+        context.font = '900 72px Arial';
+        context.textAlign = 'center';
+        context.textBaseline = 'middle';
+        context.shadowBlur = 34;
+        context.fillText(text, 256, 132);
+        const texture = new THREE.CanvasTexture(canvas);
+        texture.encoding = THREE.sRGBEncoding;
+        return texture;
+      }
+
+      function addSign(text, color, side, z) {
+        const group = new THREE.Group();
+        const sign = new THREE.Mesh(
+          new THREE.PlaneGeometry(8, 4),
+          new THREE.MeshBasicMaterial({ map: createSignTexture(text, color), side: THREE.DoubleSide })
+        );
+        sign.position.y = 6;
+        group.add(sign);
+
+        const supportMaterial = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.8, roughness: 0.35 });
+        [-2.8, 2.8].forEach((x) => {
+          const support = new THREE.Mesh(new THREE.BoxGeometry(0.16, 5, 0.16), supportMaterial);
+          support.position.set(x, 2.5, -0.08);
+          group.add(support);
+        });
+
+        group.position.set(side * 18, 0, z);
+        group.rotation.y = side === 1 ? -Math.PI / 2 : Math.PI / 2;
+        scene.add(group);
+        addGlow(scene, new THREE.Color(color), new THREE.Vector3(side * 17.5, 6, z), 10, 0.18);
+
+        if (z === -45 || z === 65) {
+          const light = new THREE.PointLight(new THREE.Color(color), 0.75, 30, 2);
+          light.position.set(side * 15, 6, z);
+          scene.add(light);
+        }
+      }
+
+      addSign('NEON', '#22d3ee', -1, -45);
+      addSign('DRIVE', '#a78bfa', 1, 65);
+      addSign('3D ROAD', '#fb7185', -1, 120);
+
+      function createCar(color, lane, z, index) {
+        const car = new THREE.Group();
+        const bodyMaterial = new THREE.MeshStandardMaterial({ color, roughness: 0.26, metalness: 0.82 });
+        const darkMaterial = new THREE.MeshStandardMaterial({ color: 0x090e18, roughness: 0.42, metalness: 0.72 });
+        const glassMaterial = new THREE.MeshStandardMaterial({ color: 0x0f2942, roughness: 0.12, metalness: 0.9 });
+        const tireMaterial = new THREE.MeshStandardMaterial({ color: 0x030712, roughness: 0.92 });
+        const hubMaterial = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.25, metalness: 0.95 });
+
+        const chassis = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.28, 4.35), darkMaterial);
+        chassis.position.y = 0.38;
+        car.add(chassis);
+
+        const body = new THREE.Mesh(new THREE.BoxGeometry(1.82, 0.58, 4.15), bodyMaterial);
+        body.position.y = 0.7;
+        body.castShadow = true;
+        car.add(body);
+
+        const hood = new THREE.Mesh(new THREE.BoxGeometry(1.72, 0.18, 1.15), bodyMaterial);
+        hood.position.set(0, 1.02, 1.35);
+        car.add(hood);
+
+        const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.62, 1.95), glassMaterial);
+        cabin.position.set(0, 1.22, -0.25);
+        cabin.castShadow = true;
+        car.add(cabin);
+
+        const roof = new THREE.Mesh(new THREE.BoxGeometry(1.46, 0.12, 1.72), bodyMaterial);
+        roof.position.set(0, 1.57, -0.25);
+        car.add(roof);
+
+        const bumperGeometry = new THREE.BoxGeometry(1.86, 0.16, 0.18);
+        [2.08, -2.08].forEach((zPosition) => {
+          const bumper = new THREE.Mesh(bumperGeometry, darkMaterial);
+          bumper.position.set(0, 0.48, zPosition);
+          car.add(bumper);
+        });
+
+        const wheelGeometry = new THREE.CylinderGeometry(0.37, 0.37, 0.26, 16);
+        const hubGeometry = new THREE.CylinderGeometry(0.18, 0.18, 0.28, 12);
+        [-0.96, 0.96].forEach((x) => {
+          [-1.35, 1.35].forEach((zPosition) => {
+            const pivot = new THREE.Group();
+            pivot.position.set(x, 0.43, zPosition);
+            const tire = new THREE.Mesh(wheelGeometry, tireMaterial);
+            tire.rotation.z = Math.PI / 2;
+            tire.castShadow = true;
+            pivot.add(tire);
+            const hub = new THREE.Mesh(hubGeometry, hubMaterial);
+            hub.rotation.z = Math.PI / 2;
+            pivot.add(hub);
+            car.add(pivot);
+            wheels.push({ pivot, speed: lane.speed, direction: lane.direction });
+          });
+        });
+
+        const headlightMaterial = new THREE.MeshStandardMaterial({
+          color: 0xfff7d6,
+          emissive: 0xffedb0,
+          emissiveIntensity: 2.8
+        });
+        const taillightMaterial = new THREE.MeshStandardMaterial({
+          color: 0xf87171,
+          emissive: 0xef4444,
+          emissiveIntensity: 2
+        });
+        const lightGeometry = new THREE.BoxGeometry(0.43, 0.18, 0.08);
+
+        [-0.56, 0.56].forEach((x) => {
+          const headlight = new THREE.Mesh(lightGeometry, headlightMaterial);
+          headlight.position.set(x, 0.78, 2.1);
+          car.add(headlight);
+          addGlow(car, 0xffe8a3, new THREE.Vector3(x, 0.78, 2.18), 0.9, 0.85);
+
+          const taillight = new THREE.Mesh(lightGeometry, taillightMaterial);
+          taillight.position.set(x, 0.78, -2.1);
+          car.add(taillight);
+          addGlow(car, 0xef4444, new THREE.Vector3(x, 0.78, -2.18), 0.72, 0.72);
+        });
+
+        const pool = new THREE.Mesh(
+          new THREE.PlaneGeometry(5, 10),
+          new THREE.MeshBasicMaterial({
+            map: glowTexture,
+            color: 0xffe2a1,
+            transparent: true,
+            opacity: 0.2,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false
+          })
+        );
+        pool.rotation.x = -Math.PI / 2;
+        pool.position.set(0, 0.055, 5.2);
+        car.add(pool);
+
+        const underglow = new THREE.Mesh(
+          new THREE.PlaneGeometry(3.2, 5.2),
+          new THREE.MeshBasicMaterial({
+            map: glowTexture,
+            color,
+            transparent: true,
+            opacity: 0.18,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false
+          })
+        );
+        underglow.rotation.x = -Math.PI / 2;
+        underglow.position.y = 0.06;
+        car.add(underglow);
+
+        car.position.set(lane.x, 0, z);
+        car.rotation.y = lane.direction === 1 ? 0 : Math.PI;
+        car.userData = {
+          direction: lane.direction,
+          speed: lane.speed,
+          index,
+          lastPosition: car.position.clone(),
+          wrapped: false
+        };
+        scene.add(car);
+        cars.push(car);
+      }
+
+      const lanes = [
+        { x: -6, direction: 1, speed: 15 },
+        { x: -2, direction: 1, speed: 19 },
+        { x: 2, direction: -1, speed: 17 },
+        { x: 6, direction: -1, speed: 21 }
+      ];
+      const carColors = [0x22d3ee, 0xf43f5e, 0xf59e0b, 0xa78bfa, 0xe2e8f0, 0x34d399, 0xfb7185, 0x60a5fa];
+      let carIndex = 0;
+
+      lanes.forEach((lane, laneIndex) => {
+        for (let i = 0; i < 3; i += 1) {
+          const z = -120 + i * 120 + laneIndex * 14;
+          createCar(carColors[carIndex % carColors.length], lane, z, carIndex);
+          carIndex += 1;
+        }
+      });
+
+      function moveCamera(position, target, duration = 1100) {
+        cameraTween = {
+          start: performance.now(),
+          duration,
+          fromPosition: camera.position.clone(),
+          toPosition: position.clone(),
+          fromTarget: controls.target.clone(),
+          toTarget: target.clone()
+        };
+      }
+
+      function positionChaseCamera(car) {
+        const direction = car.userData.direction;
+        camera.position.copy(car.position).add(new THREE.Vector3(0, 5.2, -12 * direction));
+        controls.target.copy(car.position).add(new THREE.Vector3(0, 1.1, 6 * direction));
+        car.userData.lastPosition.copy(car.position);
+        car.userData.wrapped = false;
+      }
+
+      function setView(view) {
+        cameraTween = null;
+        followCar = null;
+        controls.autoRotate = false;
+        document.querySelectorAll('[data-view]').forEach((button) => {
+          button.classList.toggle('active', button.dataset.view === view);
+        });
+
+        if (view === 'orbit') {
+          moveCamera(new THREE.Vector3(24, 18, 30), new THREE.Vector3(0, 0, 0));
+        } else if (view === 'aerial') {
+          moveCamera(new THREE.Vector3(0, 88, 0.01), new THREE.Vector3(0, 0, 0));
+        } else if (view === 'cinematic') {
+          moveCamera(new THREE.Vector3(-28, 14, -34), new THREE.Vector3(0, 1, 0));
+          controls.autoRotate = true;
+        } else if (view === 'chase' && cars.length) {
+          followCar = cars[0];
+          positionChaseCamera(followCar);
+        }
+      }
+
+      document.querySelectorAll('[data-view]').forEach((button) => {
+        button.addEventListener('click', () => setView(button.dataset.view));
+      });
+
+      controls.addEventListener('start', () => {
+        cameraTween = null;
+      });
+
+      const speedInput = document.getElementById('speed');
+      const speedValue = document.getElementById('speed-value');
+      speedInput.addEventListener('input', () => {
+        speedScale = Number(speedInput.value);
+        speedValue.textContent = `${speedScale.toFixed(1)}×`;
+      });
+
+      const pauseButton = document.getElementById('pause');
+      pauseButton.addEventListener('click', () => {
+        trafficPaused = !trafficPaused;
+        pauseButton.textContent = trafficPaused ? 'Продолжить трафик' : 'Пауза трафика';
+        pauseButton.classList.toggle('active', trafficPaused);
+      });
+
+      window.addEventListener('keydown', (event) => {
+        if (event.target instanceof HTMLInputElement) return;
+        const views = { '1': 'orbit', '2': 'aerial', '3': 'chase', '4': 'cinematic' };
+        if (views[event.key]) setView(views[event.key]);
+        if (event.code === 'Space') {
+          event.preventDefault();
+          pauseButton.click();
+        }
+      });
+
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      let firstFrame = true;
+
+      function animate() {
+        requestAnimationFrame(animate);
+        const delta = Math.min(clock.getDelta(), 0.05);
+        elapsed += delta;
+
+        if (!trafficPaused) {
+          const movement = delta * speedScale;
+          cars.forEach((car) => {
+            const data = car.userData;
+            car.position.z += data.direction * data.speed * movement;
+            car.position.y = Math.sin(elapsed * 7 + data.index) * 0.012;
+
+            if (data.direction === 1 && car.position.z > WRAP_DISTANCE) {
+              car.position.z = -WRAP_DISTANCE;
+              data.wrapped = true;
+            } else if (data.direction === -1 && car.position.z < -WRAP_DISTANCE) {
+              car.position.z = WRAP_DISTANCE;
+              data.wrapped = true;
+            }
+          });
+
+          wheels.forEach((wheel) => {
+            wheel.pivot.rotation.x -= wheel.direction * wheel.speed * movement / 0.37;
+          });
+        }
+
+        if (cameraTween) {
+          const progress = Math.min((performance.now() - cameraTween.start) / cameraTween.duration, 1);
+          const eased = progress * progress * (3 - 2 * progress);
+          camera.position.lerpVectors(cameraTween.fromPosition, cameraTween.toPosition, eased);
+          controls.target.lerpVectors(cameraTween.fromTarget, cameraTween.toTarget, eased);
+          if (progress === 1) cameraTween = null;
+        }
+
+        if (followCar) {
+          if (followCar.userData.wrapped) {
+            positionChaseCamera(followCar);
+          } else {
+            const movement = followCar.position.clone().sub(followCar.userData.lastPosition);
+            camera.position.add(movement);
+            controls.target.add(movement);
+            followCar.userData.lastPosition.copy(followCar.position);
+          }
+        }
+
+        stars.rotation.y = elapsed * 0.002;
+        controls.update();
+        renderer.render(scene, camera);
+
+        if (firstFrame) {
+          firstFrame = false;
+          loading.classList.add('hidden');
+        }
+      }
+
+      animate();
+    })();
+  </script>
+</body>
+</html>
